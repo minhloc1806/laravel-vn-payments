@@ -1,0 +1,31 @@
+{
+    "name": "minhloc1806/laravel-vn-payments",
+    "description": "Thanh toán VNPay và MoMo cho Laravel, có chẩn đoán lỗi sai chữ ký.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["laravel", "vnpay", "momo", "payment", "vietnam", "thanh-toan"],
+    "require": {
+        "php": "^8.2",
+        "laravel/framework": "^12.0|^13.0"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^10.0|^11.0",
+        "phpunit/phpunit": "^11.5|^12.5"
+    },
+    "autoload": {
+        "psr-4": { "VnPayments\\": "src/" }
+    },
+    "autoload-dev": {
+        "psr-4": { "VnPayments\\Tests\\": "tests/" }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "extra": {
+        "laravel": {
+            "providers": ["VnPayments\\VnPaymentsServiceProvider"]
+        }
+    },
+    "config": { "sort-packages": true },
+    "minimum-stability": "stable"
+}
