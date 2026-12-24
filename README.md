@@ -9,6 +9,8 @@ Thanh toán VNPay (2.1.0) và MoMo (AIO v2) cho Laravel 12 và 13, PHP 8.2 trở
 > - VNPay: tạo link, xác minh URL trả về của giao dịch thành công và giao dịch bị hủy.
 >
 > Chưa kiểm chứng: thanh toán MoMo thành công, IPN do VNPay và MoMo tự gửi, hoàn tiền thành công ở cả hai cổng, truy vấn VNPay (sandbox trả lỗi 99).
+>
+> Đây là bản 0.x. Hãy tự thử IPN và hoàn tiền với tài khoản của bạn trước khi nhận tiền thật.
 
 ## Tìm lỗi "Sai chữ ký" của VNPay
 
@@ -22,13 +24,12 @@ Lệnh nhận ra các lỗi: chưa URL-encode, dùng `rawurlencode`, quên sắp
 
 Package cũng đọc query string gốc thay vì `$request->query()`. Middleware `TrimStrings` và `ConvertEmptyStringsToNull` của Laravel có thể sửa dữ liệu và làm chữ ký đúng thành sai.
 
+Bài viết kèm kết quả thử 13 cách ký trên sandbox: [VNPay báo "Sai chữ ký" (code=70)](https://viblo.asia/p/vnpay-bao-sai-chu-ky-code70-minh-thu-13-cach-ky-tren-sandbox-va-day-la-ket-qua-G24B83yRLz3).
+
 ## Cài đặt
 
-Package chưa có trên Packagist, nên cần chỉ cho Composer kho GitHub trước:
-
 ```bash
-composer config repositories.vn-payments vcs https://github.com/minhloc1806/laravel-vn-payments
-composer require minhloc1806/laravel-vn-payments:dev-main
+composer require minhloc1806/laravel-vn-payments
 ```
 
 Thêm vào `.env`:
