@@ -100,20 +100,37 @@ class MomoGatewayTest extends TestCase
         $this->assertTrue($this->gateway()->verify($request)->isPaid());
     }
 
+    /** URL thật của một giao dịch thành công trên sandbox ngày 26/12/2026, cùng bộ khóa test công khai. */
+    public function test_it_accepts_a_real_paid_redirect(): void
+    {
+        $this->useSandboxKeys();
+
+        $result = $this->gateway()->verify(Request::create('/momo?partnerCode=MOMO&orderId=TEST-20261226044042-361&requestId=9de54996-9251-4ff4-bfe7-8ce468064132&amount=10000&orderInfo=Thu+IPN+sandbox&orderType=momo_wallet&transId=4940497686&resultCode=0&message=Successful.&payType=napas&responseTime=1798260645276&extraData=&signature=7701d4299954cf5e480f39439865c31906fba081f5ba9dbe3bfbfc01bc0dcef4'));
+
+        $this->assertTrue($result->isPaid());
+        $this->assertSame(10000, $result->amount);
+        $this->assertSame('4940497686', $result->transactionId);
+    }
+
     /** URL thật do sandbox MoMo ký ngày 24/12/2026, với bộ khóa test công khai trong nodejs/MoMo.js của họ. */
     public function test_it_accepts_a_real_sandbox_redirect(): void
     {
-        config(['vn-payments.momo' => [
-            'partner_code' => 'MOMO',
-            'access_key' => 'F8BBA842ECF85',
-            'secret_key' => 'K951B6PE1waDMi640xX08PD3vg6EkVlz',
-        ]]);
+        $this->useSandboxKeys();
 
         $result = $this->gateway()->verify(Request::create('/momo?partnerCode=MOMO&orderId=TEST-20261224133005-177&requestId=6a73ac98-ab4c-4688-9230-2aa7ef1d236e&amount=10000&orderInfo=Th%E1%BB%AD+sandbox%3A+%C4%91%C6%A1n+h%C3%A0ng+s%E1%BB%91+1&orderType=momo_wallet&transId=1798119030771&resultCode=1006&message=Giao+d%E1%BB%8Bch+b%E1%BB%8B+t%E1%BB%AB+ch%E1%BB%91i+b%E1%BB%9Fi+ng%C6%B0%E1%BB%9Di+d%C3%B9ng.&payType=&responseTime=1798119030776&extraData=&signature=6d16bdc7f0666a54eb84b4ae9a8f1599bad42ce1b04804c44011922a59f73163'));
 
         $this->assertSame(PaymentStatus::Failed, $result->status);
         $this->assertSame('1006', $result->code);
         $this->assertSame(10000, $result->amount);
+    }
+
+    private function useSandboxKeys(): void
+    {
+        config(['vn-payments.momo' => [
+            'partner_code' => 'MOMO',
+            'access_key' => 'F8BBA842ECF85',
+            'secret_key' => 'K951B6PE1waDMi640xX08PD3vg6EkVlz',
+        ]]);
     }
 
     #[DataProvider('statuses')]

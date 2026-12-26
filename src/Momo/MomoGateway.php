@@ -126,7 +126,10 @@ final readonly class MomoGateway
     }
 
     /**
-     * Gửi yêu cầu hoàn tiền. Khi lỗi mạng, gọi lại với cùng $refundId, đừng tạo mã mới.
+     * Gửi yêu cầu hoàn tiền. Khi lỗi mạng, đừng tạo mã mới: gọi query($refundId) để biết kết quả,
+     * nếu MoMo chưa có mã đó (1005) thì gọi lại với cùng $refundId.
+     *
+     * Lỗi 41 nghĩa là MoMo đã nhận $refundId này từ trước. Lần hoàn đã bị từ chối thì phải dùng mã mới.
      *
      * @param  string  $refundId  Mã duy nhất cho lần hoàn này, khác orderId của giao dịch gốc.
      * @param  string  $transactionId  PaymentResult::$transactionId của giao dịch gốc.

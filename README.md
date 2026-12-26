@@ -5,10 +5,10 @@ Thanh toán VNPay (2.1.0) và MoMo (AIO v2) cho Laravel 12 và 13, PHP 8.2 trở
 > Đây là thư viện cộng đồng, không phải sản phẩm chính thức của VNPay hay MoMo.
 > Đã chạy với sandbox:
 >
-> - MoMo: tạo link, truy vấn, xác minh URL trả về của giao dịch bị hủy.
-> - VNPay: tạo link, xác minh URL trả về của giao dịch thành công và giao dịch bị hủy.
+> - MoMo: tạo link, truy vấn, xác minh URL trả về của giao dịch thành công và giao dịch bị hủy.
+> - VNPay: tạo link, xác minh URL trả về và nhận IPN do VNPay tự gửi, với giao dịch thành công và giao dịch bị hủy.
 >
-> Chưa kiểm chứng: thanh toán MoMo thành công, IPN do VNPay và MoMo tự gửi, hoàn tiền thành công ở cả hai cổng, truy vấn VNPay (sandbox trả lỗi 99).
+> Chưa kiểm chứng: IPN do MoMo tự gửi (sandbox không gọi khi tôi thử), hoàn tiền thành công ở cả hai cổng (sandbox VNPay trả lỗi 99, sandbox MoMo từ chối đơn trả bằng thẻ ATM với mã 1002), truy vấn VNPay (lỗi 99).
 >
 > Đây là bản 0.x. Hãy tự thử IPN và hoàn tiền với tài khoản của bạn trước khi nhận tiền thật.
 
@@ -81,30 +81,38 @@ IPN có thể tới nhiều lần. Hãy khóa bản ghi và chỉ cập nhật k
 use VnPayments\Data\PaymentResult;
 use VnPayments\Enums\IpnOutcome;
 
-Route::get('/vnpay/ipn', function (Request $request, VnpayGateway $vnpay) {
-    return $vnpay->handleIpn($request, fn (PaymentResult $result) => DB::transaction(function () use ($result) {
-        $payment = Payment::where('reference', $result->orderId)->lockForUpdate()->first();
+class RecordPayment
+{
+    public function __invoke(PaymentResult $result): IpnOutcome
+    {
+        return DB::transaction(function () use ($result) {
+            $payment = Payment::where('reference', $result->orderId)->lockForUpdate()->first();
 
-        if (! $payment) {
-            return IpnOutcome::OrderNotFound;
-        }
+            if (! $payment) {
+                return IpnOutcome::OrderNotFound;
+            }
 
-        if ((int) $payment->amount !== $result->amount) {
-            return IpnOutcome::InvalidAmount;
-        }
+            if ((int) $payment->amount !== $result->amount) {
+                return IpnOutcome::InvalidAmount;
+            }
 
-        if ($payment->status !== 'pending') {
-            return IpnOutcome::AlreadyConfirmed;
-        }
+            if ($payment->status !== 'pending') {
+                return IpnOutcome::AlreadyConfirmed;
+            }
 
-        $payment->update([
-            'status' => $result->status->value, // paid, failed, pending, needs_review
-            'transaction_id' => $result->transactionId,
-        ]);
+            $payment->update([
+                'status' => $result->status->value, // paid, failed, pending, needs_review
+                'transaction_id' => $result->transactionId,
+            ]);
 
-        return IpnOutcome::Confirmed;
-    }));
-});
+            return IpnOutcome::Confirmed;
+        });
+    }
+}
+
+// routes/api.php
+Route::get('/vnpay/ipn', fn (Request $request, VnpayGateway $vnpay, RecordPayment $record) => $vnpay->handleIpn($request, $record));
+Route::post('/momo/ipn', fn (Request $request, MomoGateway $momo, RecordPayment $record) => $momo->handleIpn($request, $record));
 ```
 
 Package tự đổi kết quả sang phản hồi của từng cổng: `RspCode` 00, 01, 02, 04, 97, 99 với VNPay; HTTP 204 hoặc mã lỗi với MoMo.
@@ -116,6 +124,28 @@ Package tự đổi kết quả sang phản hồi của từng cổng: `RspCode`
 ```php
 $result = $vnpay->verify($request); // ném InvalidSignatureException nếu chữ ký sai
 ```
+
+### Khi IPN không tới
+
+Đừng chỉ dựa vào IPN. Khi thử sandbox MoMo ngày 26/12/2026, một đơn đã trả tiền và một đơn bị hủy đều không có IPN, dù địa chỉ nhận vẫn hoạt động. Hãy định kỳ truy vấn các đơn còn `pending` và ghi nhận bằng chính `RecordPayment`:
+
+```php
+// routes/console.php
+Schedule::call(function (MomoGateway $momo, RecordPayment $record) {
+    Payment::where('gateway', 'momo')
+        ->where('status', 'pending')
+        ->where('created_at', '<', now()->subMinutes(5))
+        ->eachById(function (Payment $payment) use ($momo, $record) {
+            try {
+                $record($momo->query($payment->reference));
+            } catch (Throwable $e) {
+                report($e); // thử lại ở lần chạy sau
+            }
+        });
+})->everyFiveMinutes();
+```
+
+VNPay cũng làm được như vậy với `$vnpay->query(...)`, nếu tài khoản của bạn đã được mở API truy vấn.
 
 ## Truy vấn và hoàn tiền
 
@@ -129,6 +159,7 @@ $momo->refund(refundId: 'HT-1001', amount: 150000, transactionId: $payment->tran
 
 - VNPay chỉ tìm thấy giao dịch khi `createdAt` đúng thời điểm lúc tạo link.
 - Lỗi mạng khi hoàn tiền không có nghĩa là chưa hoàn. Hãy kiểm tra trước khi gọi lại.
+- Với MoMo, kiểm tra bằng `$momo->query($refundId)`. Gọi `refund` lần hai với cùng `refundId` luôn báo lỗi 41, kể cả khi lần đầu đã bị từ chối. Muốn hoàn lại sau khi bị từ chối thì dùng mã mới.
 - Lỗi từ cổng là `VnPayments\Exceptions\PaymentException`, mã gốc nằm ở `$e->gatewayCode`.
 
 ## Thử với sandbox

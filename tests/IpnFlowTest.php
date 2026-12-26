@@ -5,10 +5,12 @@ namespace VnPayments\Tests;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use VnPayments\Data\PaymentResult;
 use VnPayments\Enums\IpnOutcome;
+use VnPayments\Momo\MomoGateway;
 use VnPayments\Vnpay\VnpayGateway;
 use VnPayments\Vnpay\VnpaySignature;
 
@@ -35,30 +37,48 @@ class IpnFlowTest extends TestCase
         });
         DB::table('payments')->insert(['reference' => 'DH-1001', 'amount' => 150000]);
 
-        Route::get('/vnpay/ipn', function (Request $request, VnpayGateway $vnpay) {
-            return $vnpay->handleIpn($request, fn (PaymentResult $result) => DB::transaction(function () use ($result) {
-                $payment = DB::table('payments')->where('reference', $result->orderId)->lockForUpdate()->first();
+        Route::get('/vnpay/ipn', fn (Request $request, VnpayGateway $vnpay) => $vnpay->handleIpn($request, $this->record(...)));
+    }
 
-                if (! $payment) {
-                    return IpnOutcome::OrderNotFound;
-                }
+    private function record(PaymentResult $result): IpnOutcome
+    {
+        return DB::transaction(function () use ($result) {
+            $payment = DB::table('payments')->where('reference', $result->orderId)->lockForUpdate()->first();
 
-                if ((int) $payment->amount !== $result->amount) {
-                    return IpnOutcome::InvalidAmount;
-                }
+            if (! $payment) {
+                return IpnOutcome::OrderNotFound;
+            }
 
-                if ($payment->status !== 'pending') {
-                    return IpnOutcome::AlreadyConfirmed;
-                }
+            if ((int) $payment->amount !== $result->amount) {
+                return IpnOutcome::InvalidAmount;
+            }
 
-                DB::table('payments')->where('id', $payment->id)->update([
-                    'status' => $result->status->value,
-                    'transaction_id' => $result->transactionId,
-                ]);
+            if ($payment->status !== 'pending') {
+                return IpnOutcome::AlreadyConfirmed;
+            }
 
-                return IpnOutcome::Confirmed;
-            }));
+            DB::table('payments')->where('id', $payment->id)->update([
+                'status' => $result->status->value,
+                'transaction_id' => $result->transactionId,
+            ]);
+
+            return IpnOutcome::Confirmed;
         });
+    }
+
+    public function test_a_query_records_the_result_when_no_ipn_arrives(): void
+    {
+        $reply = ['orderId' => 'DH-1001', 'amount' => 150000, 'transId' => 4940497686, 'message' => ''];
+        Http::fakeSequence('*/v2/gateway/api/query')
+            ->push(['resultCode' => 1000] + $reply)
+            ->push(['resultCode' => 0] + $reply);
+
+        $this->record(app(MomoGateway::class)->query('DH-1001'));
+        $this->assertSame('pending', DB::table('payments')->value('status'));
+
+        $this->record(app(MomoGateway::class)->query('DH-1001'));
+        $this->assertSame('paid', DB::table('payments')->value('status'));
+        $this->assertSame('4940497686', DB::table('payments')->value('transaction_id'));
     }
 
     public function test_a_repeated_ipn_is_recorded_once(): void
