@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Kiểm tra chữ ký VNPay: tìm lý do "Sai chữ ký" (code=70)</title>
+<meta name="description" content="Dán URL VNPay và HashSecret sandbox để biết chữ ký sai ở đâu: quên mã hóa, quên sắp xếp, ký cả tham số rỗng, ký tự đặc biệt... Chạy hoàn toàn trên máy bạn.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230b6b5d'/%3E%3Cpath d='M4 8.5l2.7 2.7L12 5.5' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>VNPay báo "Sai chữ ký"?</h1>
+    <p>Dán URL bị lỗi vào đây để biết bạn đang ký sai ở đâu. Dùng được với mọi ngôn ngữ, cho cả URL bạn tạo và URL VNPay gọi về.</p>
+  </header>
+
+  <form id="form" autocomplete="off">
+    <label for="url">URL hoặc query string</label>
+    <textarea id="url" rows="5" required spellcheck="false" autocapitalize="off" placeholder="https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_Amount=...&vnp_SecureHash=..."></textarea>
+
+    <label for="secret">HashSecret của sandbox</label>
+    <div class="secret">
+      <input id="secret" type="password" required spellcheck="false" autocapitalize="off" autocomplete="off" data-1p-ignore data-lpignore="true" aria-describedby="privacy">
+      <button type="button" id="toggle" class="quiet" aria-pressed="false">Hiện</button>
+    </div>
+    <p id="privacy" class="note">Chỉ dùng khóa sandbox, đừng dán khóa thật. Mọi thứ được tính ngay trên máy bạn. Trang tự chặn việc gửi dữ liệu ra ngoài bằng <abbr title="Content-Security-Policy">CSP</abbr>. Mở trang xong, bạn có thể ngắt mạng mà vẫn dùng được.</p>
+
+    <div class="actions">
+      <button type="submit">Tìm lỗi</button>
+      <button type="button" id="sample" class="quiet">Thử với ví dụ</button>
+    </div>
+  </form>
+
+  <section id="result" aria-live="polite" hidden></section>
+
+  <section>
+    <h2>VNPay mã hóa ký tự thế nào</h2>
+    <p>Phần lớn ngôn ngữ mã hóa URL gần giống nhau, nhưng khác ở vài ký tự. Kết quả dưới đây thử trên sandbox ngày 26/12/2026.</p>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">Chiều</th><th scope="col">Khoảng trắng</th><th scope="col"><code>! ( )</code></th><th scope="col"><code>*</code></th><th scope="col"><code>' ~</code></th></tr></thead>
+      <tbody>
+        <tr><th scope="row">URL bạn gửi sang VNPay</th><td><code>+</code></td><td>để nguyên</td><td>để nguyên</td><td>mã hóa</td></tr>
+        <tr><th scope="row">VNPay gọi về</th><td><code>+</code></td><td>mã hóa</td><td>để nguyên</td><td>mã hóa</td></tr>
+      </tbody>
+    </table></div>
+    <p>Vì vậy đơn có nội dung <code>Don hang (VIP)</code> bị sai chữ ký nếu ký bằng <code>urlencode()</code> của PHP. Cách chắc chắn nhất là bỏ các ký tự đặc biệt khỏi <code>vnp_OrderInfo</code>, đúng như tài liệu VNPay yêu cầu.</p>
+  </section>
+
+  <section>
+    <h2>Mã 72 và 15 không phải lỗi chữ ký</h2>
+    <ul>
+      <li><strong>72, "Không tìm thấy website":</strong> sai <code>vnp_TmnCode</code>.</li>
+      <li><strong>15, "Giao dịch đã quá thời gian chờ thanh toán":</strong> nếu gặp ngay khi vừa tạo link, hãy xem lại múi giờ. VNPay dùng giờ Việt Nam.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <p><a href="https://viblo.asia/p/vnpay-bao-sai-chu-ky-code70-minh-thu-13-cach-ky-tren-sandbox-va-day-la-ket-qua-G24B83yRLz3">Bài viết về các cách ký sai</a> · <a href="https://github.com/minhloc1806/laravel-vn-payments">Mã nguồn và package cho Laravel</a> · <a href="https://github.com/minhloc1806/laravel-vn-payments/issues">Báo lỗi</a></p>
+    <p>Công cụ cộng đồng, không phải sản phẩm chính thức của VNPay.</p>
+  </footer>
+</main>
+<script src="signature.js"></script>
+<script src="page.js"></script>
+</body>
+</html>
