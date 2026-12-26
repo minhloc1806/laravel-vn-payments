@@ -6,6 +6,11 @@ use SensitiveParameter;
 
 final readonly class VnpaySignature
 {
+    // VNPay không mã hóa giống urlencode() của PHP, và mỗi chiều một kiểu (thử trên sandbox ngày 26/12/2026).
+    private const REQUEST_UNESCAPED = ['%21' => '!', '%28' => '(', '%29' => ')', '%2A' => '*'];
+
+    private const CALLBACK_UNESCAPED = ['%2A' => '*'];
+
     public function __construct(#[SensitiveParameter] private string $secret) {}
 
     /** @param  array<string, mixed>  $params */
@@ -25,10 +30,14 @@ final readonly class VnpaySignature
 
         $given = strtolower($given);
 
+        if (hash_equals($this->sign($params), $given)) {
+            return true;
+        }
+
         // vnp_Command chỉ có trong URL gửi đi, nơi VNPay chắc chắn bỏ qua tham số rỗng.
         // Với dữ liệu VNPay gửi về, code mẫu của họ lại ký cả tham số rỗng, nên chấp nhận cả hai.
-        return hash_equals($this->sign($params), $given)
-            || (! isset($params['vnp_Command']) && hash_equals($this->hash(self::canonical($params, keepEmpty: true)), $given));
+        return ! isset($params['vnp_Command'])
+            && hash_equals($this->hash(self::canonical($params, keepEmpty: true)), $given);
     }
 
     /**
@@ -43,6 +52,7 @@ final readonly class VnpaySignature
 
     /**
      * Chuỗi dữ liệu để ký: chỉ lấy vnp_*, bỏ chữ ký và tham số rỗng, xếp theo tên, URL-encode (khoảng trắng thành "+").
+     * URL gửi đi (có vnp_Command) để nguyên ! ( ) *, còn dữ liệu VNPay gửi về chỉ để nguyên *.
      *
      * @param  array<string, mixed>  $params
      */
@@ -57,7 +67,10 @@ final readonly class VnpaySignature
 
         ksort($params, SORT_STRING);
 
-        return http_build_query($params, '', '&', PHP_QUERY_RFC1738);
+        return strtr(
+            http_build_query($params, '', '&', PHP_QUERY_RFC1738),
+            isset($params['vnp_Command']) ? self::REQUEST_UNESCAPED : self::CALLBACK_UNESCAPED,
+        );
     }
 
     private function hash(string $data): string

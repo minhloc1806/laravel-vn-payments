@@ -17,6 +17,7 @@ use VnPayments\Exceptions\ConfigurationException;
 use VnPayments\Exceptions\InvalidSignatureException;
 use VnPayments\Exceptions\PaymentException;
 use VnPayments\Vnpay\VnpayGateway;
+use VnPayments\Vnpay\VnpaySignature;
 
 class VnpayGatewayTest extends TestCase
 {
@@ -91,6 +92,20 @@ class VnpayGatewayTest extends TestCase
                 $this->assertSame(['Thiếu tham số vnp_SecureHash.'], $e->reasons);
             }
         }
+    }
+
+    /** Quan sát được trên sandbox ngày 26/12/2026: mỗi chiều VNPay để nguyên một nhóm ký tự khác nhau. */
+    public function test_special_characters_are_encoded_the_way_vnpay_does(): void
+    {
+        $params = ['vnp_OrderInfo' => "Don (VIP)! *a* 'b' ~c"];
+
+        $this->assertSame('vnp_OrderInfo=Don+%28VIP%29%21+*a*+%27b%27+%7Ec', VnpaySignature::canonical($params));
+        $this->assertSame(
+            'vnp_Command=pay&vnp_OrderInfo=Don+(VIP)!+*a*+%27b%27+%7Ec',
+            VnpaySignature::canonical($params + ['vnp_Command' => 'pay']),
+        );
+        // Chuỗi "%21" do người dùng gõ không được biến thành "!".
+        $this->assertSame('vnp_Command=pay&vnp_OrderInfo=%2521', VnpaySignature::canonical(['vnp_Command' => 'pay', 'vnp_OrderInfo' => '%21']));
     }
 
     public function test_ipn_survives_laravel_input_middleware(): void

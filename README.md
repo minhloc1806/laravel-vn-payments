@@ -20,7 +20,7 @@ Dán URL bị lỗi vào lệnh sau. Dùng được cả với URL do code khác
 php artisan vnpay:diagnose "https://shop.test/return?vnp_Amount=...&vnp_SecureHash=..."
 ```
 
-Lệnh nhận ra các lỗi: chưa URL-encode, dùng `rawurlencode`, quên sắp xếp tham số, ký cả `vnp_SecureHashType`, ký cả tham số lạ, ký cả tham số rỗng, chia 100 quá sớm, sai thuật toán, sai TmnCode. Nếu không khớp lỗi nào, khả năng cao là HashSecret sai.
+Lệnh nhận ra các lỗi: chưa URL-encode, dùng `rawurlencode`, mã hóa các ký tự `! ( ) *`, mã `%3a` viết thường, dùng `encodeURIComponent` của JavaScript, quên sắp xếp tham số, ký cả `vnp_SecureHashType`, ký cả tham số lạ, ký cả tham số rỗng, chia 100 quá sớm, sai thuật toán, sai TmnCode. Nếu không khớp lỗi nào, khả năng cao là HashSecret sai.
 
 Package cũng đọc query string gốc thay vì `$request->query()`. Middleware `TrimStrings` và `ConvertEmptyStringsToNull` của Laravel có thể sửa dữ liệu và làm chữ ký đúng thành sai.
 
@@ -182,6 +182,7 @@ Nếu Windows báo lỗi cURL 60, hãy đặt `curl.cainfo` trong `php.ini`, đ�
 ```bash
 composer install
 composer test
+node --test tests/signature-page.test.js
 ```
 
-Test đối chiếu chữ ký với thuật toán trong tài liệu VNPay và code mẫu MoMo, không gọi ra mạng.
+Test đối chiếu chữ ký với thuật toán trong tài liệu VNPay và code mẫu MoMo, không gọi ra mạng. Lệnh thứ hai kiểm tra trang tìm lỗi chữ ký trong thư mục `docs/`, cần Node 20 trở lên.

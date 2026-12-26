@@ -61,6 +61,18 @@ class VnpayDiagnosticsTest extends TestCase
 
                 return $p + ['vnp_SecureHash' => $hmac($join($sort($p), 'urlencode'))];
             }, 'Tham số rỗng'],
+            // Ba kiểu mã hóa dưới đây đều bị sandbox VNPay trả lỗi 70 (thử ngày 26/12/2026).
+            'mã hóa dấu ngoặc' => [function ($p) use ($hmac, $join, $sort) {
+                $p = ['vnp_Command' => 'pay', 'vnp_OrderInfo' => 'Don (VIP)'] + $p;
+
+                return $p + ['vnp_SecureHash' => $hmac($join($sort($p), 'urlencode'))];
+            }, '! ( ) *'],
+            'encodeURIComponent' => [function ($p) use ($hmac, $join, $sort) {
+                $p = ['vnp_Command' => 'pay', 'vnp_OrderInfo' => "Don 'VIP'"] + $p;
+
+                return $p + ['vnp_SecureHash' => $hmac($join($sort($p), fn ($v) => str_replace('%27', "'", urlencode($v))))];
+            }, 'encodeURIComponent()'],
+            'hex chữ thường' => [fn ($p) => $p + ['vnp_SecureHash' => $hmac(str_replace('%3A', '%3a', $canonical($p)))], 'chữ hoa'],
             'chia 100 trước' => [fn ($p) => ['vnp_Amount' => '150000'] + $p + ['vnp_SecureHash' => $hmac($canonical($p))], 'chia 100'],
             'SHA256' => [fn ($p) => $p + ['vnp_SecureHash' => $hmac($canonical($p), 'sha256')], 'HMAC-SHA256'],
             'MD5' => [fn ($p) => $p + ['vnp_SecureHash' => md5(self::SECRET.$canonical($p))], 'MD5'],

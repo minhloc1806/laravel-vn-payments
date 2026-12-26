@@ -60,6 +60,9 @@ final readonly class VnpayDiagnostics
         $wrongData = [
             'Dữ liệu được ký khi chưa URL-encode giá trị. Hãy dùng urlencode() cho cả tên và giá trị.' => $this->join($sorted, fn ($v) => $v),
             'Dữ liệu được ký bằng rawurlencode() (khoảng trắng thành %20). VNPay dùng urlencode() (khoảng trắng thành +).' => $this->join($sorted, rawurlencode(...)),
+            'Các ký tự ! ( ) * bị mã hóa khi ký. VNPay để nguyên chúng trong URL thanh toán. Hãy bỏ các ký tự này khỏi nội dung đơn hàng.' => $this->join($sorted, urlencode(...)),
+            'Dữ liệu được ký bằng encodeURIComponent() của JavaScript. Hàm này để nguyên dấu \' và ~, còn VNPay mã hóa thành %27 và %7E.' => $this->join($sorted, $this->encodeUriComponent(...)),
+            'Mã %XX trong dữ liệu ký viết bằng chữ thường (ví dụ %3a). VNPay cần chữ hoa (%3A). Trong .NET, hãy dùng WebUtility.UrlEncode thay cho HttpUtility.UrlEncode.' => $this->lowercaseHex($canonical),
             'Tham số chưa được sắp xếp theo tên trước khi ký. Hãy gọi ksort().' => $this->join($vnp, urlencode(...)),
             'vnp_SecureHashType bị đưa vào dữ liệu ký. Hãy bỏ nó ra cùng với vnp_SecureHash.' => $this->join($this->sorted($vnp + array_intersect_key($params, ['vnp_SecureHashType' => 1])), urlencode(...)),
             'Tham số không bắt đầu bằng vnp_ bị đưa vào dữ liệu ký.' => $this->join($this->sorted($unsigned), urlencode(...)),
@@ -91,6 +94,16 @@ final readonly class VnpayDiagnostics
         }
 
         return null;
+    }
+
+    private function encodeUriComponent(string $value): string
+    {
+        return strtr(rawurlencode($value), ['%20' => '+', '%21' => '!', '%27' => "'", '%28' => '(', '%29' => ')', '%2A' => '*']);
+    }
+
+    private function lowercaseHex(string $data): string
+    {
+        return preg_replace_callback('/%[0-9A-F]{2}/', fn ($match) => strtolower($match[0]), $data);
     }
 
     /**
