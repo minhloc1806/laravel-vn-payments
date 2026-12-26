@@ -14,7 +14,9 @@ Thanh toán VNPay (2.1.0) và MoMo (AIO v2) cho Laravel 12 và 13, PHP 8.2 trở
 
 ## Tìm lỗi "Sai chữ ký" của VNPay
 
-Dán URL bị lỗi vào lệnh sau. Dùng được cả với URL do code khác tạo ra:
+Cách nhanh nhất là dùng [trang tìm lỗi chữ ký](https://minhloc1806.github.io/laravel-vn-payments/). Trang chạy ngay trên trình duyệt, không cần cài gì và dùng được với mọi ngôn ngữ. Chỉ nhập HashSecret của sandbox.
+
+Nếu đã cài package, dán URL bị lỗi vào lệnh sau. Dùng được cả với URL do code khác tạo ra:
 
 ```bash
 php artisan vnpay:diagnose "https://shop.test/return?vnp_Amount=...&vnp_SecureHash=..."
