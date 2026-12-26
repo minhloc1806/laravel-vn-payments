@@ -1,6 +1,6 @@
 # Changelog
 
-## Chưa phát hành
+## 0.1.1 - 2026-12-26
 
 - **Sửa lỗi:** VNPay trả mã 70 khi `returnUrl` hoặc giá trị trong `extra` có ký tự `! ( ) *`. Dữ liệu VNPay gửi về có dấu `*` cũng bị báo sai chữ ký. `description` không bị ảnh hưởng vì package đã bỏ các ký tự này.
 - `vnpay:diagnose` nhận thêm ba lỗi: mã hóa `! ( ) *`, dùng `encodeURIComponent`, và mã `%XX` viết thường.
