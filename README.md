@@ -188,3 +188,20 @@ node --test tests/signature-page.test.js
 ```
 
 Test đối chiếu chữ ký với thuật toán trong tài liệu VNPay và code mẫu MoMo, không gọi ra mạng. Lệnh thứ hai kiểm tra trang tìm lỗi chữ ký trong thư mục `docs/`, cần Node 20 trở lên.
+
+## Cần người làm giúp?
+
+Mình nhận sửa lỗi và tích hợp VNPay, MoMo cho dự án Laravel, làm buổi tối và cuối tuần.
+
+- **Sửa một lỗi cụ thể**, ví dụ sai chữ ký, IPN không tới, đơn kẹt `pending`.
+- **Tích hợp một cổng thanh toán** vào dự án có sẵn, gồm tạo link, nhận kết quả và hỏi lại đơn `pending`.
+
+Mình xem lỗi trước, báo giá và thời gian rồi mới bắt đầu. Nếu không tìm ra nguyên nhân, mình không tính tiền.
+
+Mình làm và thử trên sandbox. Bạn tự nhập khóa thật và tự kiểm tra một giao dịch nhỏ trước khi mở cho khách.
+
+Mình không nhận: làm cả website, xử lý giao dịch thay bạn, giữ khóa thật hoặc tài khoản ngân hàng của bạn.
+
+Liên hệ: minhloc1806@gmail.com. Hãy ghi phiên bản Laravel, cổng thanh toán và thông báo lỗi. **Đừng gửi HashSecret hay secret key.**
+
+Lỗi của chính package thì cứ mở [issue](https://github.com/minhloc1806/laravel-vn-payments/issues), miễn phí.
